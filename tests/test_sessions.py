@@ -109,3 +109,18 @@ class SessionTests(unittest.TestCase):
         choices=engines.model_choices()
         self.assertEqual(choices['codex'],['heavy-model'])
         self.assertNotIn('never-return',json.dumps(choices))
+
+
+class DesktopPathTests(unittest.TestCase):
+    def test_nvm_cli_found_without_shell_path_and_its_node_comes_first(self):
+        with tempfile.TemporaryDirectory() as home:
+            for version in ('v9.1.0','v22.2.0'):
+                bin=Path(home)/'.nvm/versions/node'/version/'bin';bin.mkdir(parents=True)
+                (bin/'codex').write_text('#!/bin/sh\n');(bin/'codex').chmod(0o755)
+            with patch.dict(os.environ,HOME=home,PATH='/usr/bin:/bin'):
+                newest=str(Path(home)/'.nvm/versions/node/v22.2.0/bin')
+                self.assertEqual(engines.which('codex'),newest+'/codex')
+                self.assertTrue(engines.available()['codex'])
+                with engines.session('codex') as launch:
+                    self.assertEqual(launch.env['PATH'].split(os.pathsep)[:2],[newest,'/usr/bin'])
+

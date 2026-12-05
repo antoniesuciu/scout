@@ -17,8 +17,17 @@ ACTIVE = set()
 ACTIVE_LOCK = threading.Lock()
 
 
+def which(name):
+    """Desktop launchers skip ~/.zshrc, so nvm/npm user installs are missing from PATH there."""
+    home = Path.home()
+    version = lambda bin: tuple(int(part) for part in bin.parent.name.lstrip('v').split('.') if part.isdigit())
+    nvm = sorted((home/'.nvm/versions/node').glob('v*/bin'), key=version, reverse=True)
+    extra = [str(d) for d in (home/'.local/bin', *nvm, home/'.npm-global/bin', home/'.bun/bin', home/'.volta/bin', Path('/snap/bin')) if d.is_dir()]
+    return shutil.which(name) or (shutil.which(name, path=os.pathsep.join(extra)) if extra else None)
+
+
 def available():
-    return {name: bool(shutil.which(name)) for name in config.PROVIDERS}
+    return {name: bool(which(name)) for name in config.PROVIDERS}
 
 
 def model_choices():
@@ -74,11 +83,13 @@ def session(name, model='', *, interactive=False, configured=False, project=None
     model = config.model_name(model)
     if configured and not interactive:
         raise ValueError('Headless summaries always run isolated; configured context is for explicit interactive terminals only.')
-    program = shutil.which(name)
+    program = which(name)
     if not program:
         raise RuntimeError(f'{name} is not installed. Install/login to its subscription CLI first.')
     with tempfile.TemporaryDirectory(prefix='scout-session-') as directory:
         root, env = Path(directory), environment()
+        # npm CLIs start with `env node`: their own bin dir must come first so the matching node is found.
+        env['PATH'] = os.pathsep.join(filter(None, (str(Path(program).parent), env.get('PATH'))))
         (root/'work').mkdir()
         cwd = str(project or Path.cwd()) if configured else str(root/'work')
         argv, output = [program], None
