@@ -5,14 +5,15 @@ const assert = require('node:assert/strict');
 const elements = new Map();
 const element = id => {
   if (!elements.has(id)) elements.set(id, {dataset:{}, value:id === 'frame-method' ? 'periodic' : '',
-    innerHTML:'', textContent:'', hidden:false, addEventListener(){}, setAttribute(){}, focus(){}});
+    innerHTML:'', textContent:'', hidden:false, addEventListener(){}, setAttribute(){}, focus(){},
+    classList:{add(){},toggle(){}}, querySelector:selector=>element(id+' '+selector), querySelectorAll:()=>[], id});
   return elements.get(id);
 };
-const context = vm.createContext({document:{getElementById:element, documentElement:{dataset:{}}, activeElement:null,querySelector(){return null}},
+const context = vm.createContext({document:{getElementById:element, documentElement:{dataset:{}}, activeElement:null,querySelector(){return null},addEventListener(){}},
   localStorage:{getItem(){return null},setItem(){}}, setInterval(){},setTimeout(){},clearTimeout(){},
   fetch:async()=>({text:async()=>JSON.stringify({session:0,videos:[],log:[],engines:{claude:true},language:'en'})}),
   CSS:{escape:s=>s},window:{addEventListener(){}},matchMedia:()=>({matches:true}),requestAnimationFrame(){},console});
-for(const file of ['motion.js','loaders.js','markdown.js','library-ui.js','settings-ui.js','app.js'])vm.runInContext(fs.readFileSync('src/scout/web/'+file,'utf8'),context);
+for(const file of ['motion.js','loaders.js','markdown.js','library-ui.js','settings-ui.js','dropdown.js','app.js'])vm.runInContext(fs.readFileSync('src/scout/web/'+file,'utf8'),context);
 vm.runInContext(`
 S={session:1,busy:null,log:[],engines:{claude:true},language:'en',videos:[{
  id:'a',title:'<img src=x onerror=evil()>',from:'channel',len:'1:00',date:'2026-11-17',status:'new'}]};
@@ -43,6 +44,11 @@ assert.equal(element('font-preview').dataset.font,'sans');
 assert.equal(element('save-appearance').disabled,true);
 vm.runInContext(`ui.models.claude='heavy-model';render();`,context);
 assert.equal(element('run').disabled,true);
+vm.runInContext(`S.preview={...S.preview,ready:true,model:modelForRun(),language:ui.lang,options:inputOptions()};render();`,context);
+assert.equal(element('run').disabled,false);
+assert.equal(vm.runInContext(`inputOptions().effort`,context),'low');
+vm.runInContext(`ui.effort='medium';render();`,context);
+assert.equal(element('run').disabled,true,'changing effort must require a new preview');
 vm.runInContext(`ui.view='library';files.document={key:'notes/a.md',text:'# Rendered note',markdown:true};render();`,context);
 assert.match(element('reader').innerHTML,/<h1>Rendered note<\/h1>/);
 vm.runInContext(`ui.fileView='raw';render();`,context);

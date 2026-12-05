@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // look-and-feel choices are per browser; everything else lives on the server
-const ui = { theme: 'ink', font: 'sans', size: 'm', density: 'comfortable', lang: null, engine: 'claude', depth: 'auto', length: 'standard', creator: '', filter: 'all', view:'inbox', libraryKind:'summaries', fileView:'rendered', runMode:'headless', profile:'isolated', models:{} };
+const ui = { theme: 'ink', font: 'sans', size: 'm', density: 'comfortable', lang: null, engine: 'claude', depth: 'auto', length: 'standard', creator: '', filter: 'all', view:'inbox', libraryKind:'summaries', fileView:'rendered', runMode:'headless', effort:'low', profile:'isolated', models:{} };
 try { Object.assign(ui, JSON.parse(localStorage.getItem('scout-ui') || '{}')); } catch (e) {}
 
 // A new app window never inherits an interactive/configured execution choice.
@@ -14,7 +14,11 @@ let shownIds = [], renaming = null, activeJob = null, stopLoader = null, shownNo
 const seenRows = new Set();
 const picked = new Set();
 let searchFiles = new Set(), searchKeys = new Set(), searchTimer;
-const MODEL_SUGGESTIONS={claude:['haiku','sonnet','opus'],codex:[],agy:[]};
+const MODEL_SUGGESTIONS={claude:['haiku','sonnet'],codex:[],agy:[]};
+const modelPick=new Dropdown($('model'),{label:'Model',onChange:value=>{ui.models[ui.engine]=value;remember();render();}});
+const effortPick=new Dropdown($('effort'),{label:'Effort',onChange:value=>{ui.effort=value;remember();render();}});
+const framePick=new Dropdown($('frame-method'),{label:'Frame sampling',onChange:()=>render()});
+framePick.value='periodic';
 const remember=()=>{try{localStorage.setItem('scout-ui',JSON.stringify(ui));}catch(error){}};
 const modelForRun=()=>ui.models[ui.engine]??S.engine_models?.[ui.engine]??'';
 const files=new FileLibrary({$,esc,changed:()=>render(),notify:message=>{note=message;render();}});
@@ -146,8 +150,11 @@ function render() {
   segs($('filters'), 'filter', [['all', 'All'], ['yt', 'YouTube'], ['reels', 'Reels'], ['saved', 'Reels, saved']], {saved: 'Saved-post fetching is deferred'});
   const missing = (n) => (S.engines[n] === false ? `${n} is not installed` : '');
   segs($('engines'), 'engine', [['claude', 'Claude', 1], ['codex', 'Codex', 1], ['agy', 'Antigravity', 1]], { claude: missing('claude'), codex: missing('codex'), agy: missing('agy') });
-  if(document.activeElement!==$('model'))$('model').value=modelForRun();
-  $('model-choices').innerHTML=(S.model_choices?.[ui.engine]||MODEL_SUGGESTIONS[ui.engine]||[]).map(model=>`<option value="${esc(model)}"></option>`).join('');
+  const models=S.model_choices?.[ui.engine]||MODEL_SUGGESTIONS[ui.engine]||[],current=modelForRun();
+  // A saved model outside the short list stays visible rather than silently changing.
+  modelPick.set([['','CLI default'],...models.map(m=>[m,m]),...(current&&!models.includes(current)?[[current,current]]:[])],current);
+  effortPick.set([['low','Low'],['medium','Medium']],ui.effort);
+  framePick.set([['periodic','Every 15 seconds'],['visual','Visual cues in transcript'],['manual','Manual timestamps']],framePick.value);
   segs($('run-modes'),'runMode',[['headless','Summarize in background'],['terminal','Open AI in a terminal']]);
   segs($('profiles'),'profile',[['isolated','Isolated'],['configured','My CLI setup']]);
   const terminal=ui.runMode==='terminal';
@@ -157,7 +164,7 @@ function render() {
     : 'Runs your AI app quietly using your existing subscription. No coding skills, hooks, memory or MCP.';
   segs($('depths'), 'depth', [['auto', 'Best for source'], ['text', 'Spoken words only'], ['ocr', 'Spoken + on-screen text']]);
   const depthNames={auto:'best for source',text:'spoken words',ocr:'spoken + on-screen'};
-  $('ai-summary').textContent=terminal?`${ui.engine} · terminal`:`${ui.engine} · ${modelForRun()||'default model'} · ${depthNames[ui.depth]||ui.depth}`;
+  $('ai-summary').textContent=terminal?`${ui.engine} · terminal`:`${ui.engine} · ${modelForRun()||'default model'} · ${ui.effort} effort · ${depthNames[ui.depth]||ui.depth}`;
   segs($('lengths'), 'length', [['brief', 'Brief'], ['standard', 'Standard'], ['deep', 'Deep dive'], ['plain', 'Plain words']]);
   $('length-choice').hidden=terminal;
   const channels=S.channels||[];
@@ -222,7 +229,7 @@ function render() {
   const ready = preview.ready && JSON.stringify(ids) === JSON.stringify(preview.ids) &&
     preview.engine === ui.engine && preview.model===modelForRun() && preview.language === ui.lang && JSON.stringify(preview.options) === JSON.stringify(options);
   $('frame-options').hidden = terminal || (ui.depth !== 'ocr' && !(ui.depth === 'auto' && todo().some(v => v.platform === 'reels')));
-  $('frame-times').hidden = $('frame-method').value !== 'manual';
+  $('frame-times').hidden = framePick.value !== 'manual';
   $('prepare').disabled = !!S.busy || !n || !S.engines[ui.engine];
   $('note').textContent = note || (ready
     ? `${preview.words.toLocaleString()} words, ${preview.characters.toLocaleString()} characters. ${preview.cached} cached. ${preview.model_calls} model call. Exact tokens depend on the engine.`
@@ -330,8 +337,8 @@ $('addform').onsubmit = (e) => {
   post('/api/add', { url });
 };
 function inputOptions() {
-  return {depth: ui.depth === 'text' ? 'text' : ui.depth, length: ui.length, frames: {
-    method: $('frame-method').value, interval: 15, cap: 12,
+  return {depth: ui.depth === 'text' ? 'text' : ui.depth, length: ui.length, effort: ui.effort, frames: {
+    method: framePick.value, interval: 15, cap: 12,
     manual: $('frame-times').value.split(',').filter(s => s.trim()).map(Number)
   }};
 }
@@ -434,11 +441,10 @@ $('discovery').addEventListener('click',e=>{
   Motion.play(box.querySelector('output'),[{transform:`translateY(${b.dataset.step>0?-6:6}px)`,opacity:.3},{transform:'none',opacity:1}],{duration:180});
 });
 $('check-new').onclick=()=>$('session').click();
-$('frame-method').onchange = render;
 $('frame-times').oninput = render;
 $('prepare').onclick = () => post('/api/prepare', {ids: todo().map(v => v.id), engine: ui.engine, model:modelForRun(), language: ui.lang, options: inputOptions()});
 $('run').onclick = () => {
-  if(ui.runMode==='terminal'){post('/api/terminal',{engine:ui.engine,model:modelForRun(),profile:ui.profile});return;}
+  if(ui.runMode==='terminal'){post('/api/terminal',{engine:ui.engine,model:modelForRun(),effort:ui.effort,profile:ui.profile});return;}
   const ids = todo().map((v) => v.id);
   if (!ids.length) return;
   post('/api/run', { ids, engine: ui.engine, model:modelForRun(), language: ui.lang });
@@ -447,7 +453,6 @@ const toggle = (show) => { show ? Motion.show($('pop')) : Motion.hide($('pop'));
 $('gear').onclick = () => {const show=$('pop').hidden;toggle(show);if(show)preferences.load(ui.engine);};
 $('close').onclick = () => toggle(false);
 $('pop').addEventListener('keydown', (e) => { if (e.key === 'Escape') toggle(false); });
-$('model').oninput=event=>{ui.models[ui.engine]=event.target.value.trim();remember();render();};
 $('reader').addEventListener('click',event=>{
   const only=event.target.closest('[data-only]');
   if(only){picked.clear();picked.add(only.dataset.only);ui.runMode='headless';render();if(!$('prepare').disabled)$('prepare').click();return;}

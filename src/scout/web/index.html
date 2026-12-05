@@ -128,17 +128,17 @@
             <span class="small muted">AI app</span>
             <div class="segs" id="engines" role="group" aria-label="Summarizer CLI"></div>
           </div>
-          <div class="group"><label class="small muted" for="model">Model</label>
-            <input class="field" id="model" list="model-choices" placeholder="CLI default or exact model ID" autocomplete="off">
-            <datalist id="model-choices"></datalist>
+          <div class="model-row">
+            <div class="group"><span class="small muted">Model</span><div id="model"></div></div>
+            <div class="group"><span class="small muted">Effort</span><div id="effort"></div></div>
           </div>
           <div class="choice" id="depth-choice">
             <span class="small muted">What the AI reads</span>
             <div class="segs" id="depths" role="group" aria-label="What the summarizer reads"></div>
           </div>
           <div id="frame-options" class="group" hidden>
-            <label class="small muted" for="frame-method">Frame sampling</label>
-            <select class="field" id="frame-method"><option value="periodic">Every 15 seconds</option><option value="visual">Visual cues in transcript</option><option value="manual">Manual timestamps</option></select>
+            <span class="small muted">Frame sampling</span>
+            <div id="frame-method"></div>
             <input class="field" id="frame-times" aria-label="Frame times in seconds" placeholder="Seconds, separated by commas" hidden>
             <span class="small muted">Downloads video; up to 12 frames, local OCR only. The model receives text.</span>
           </div>
@@ -170,6 +170,7 @@
 <script src="/assets/markdown.js" defer></script>
 <script src="/assets/library-ui.js" defer></script>
 <script src="/assets/settings-ui.js" defer></script>
+<script src="/assets/dropdown.js" defer></script>
 <button id="desktop-resize" class="native-resize btn icon" aria-label="Resize window" hidden><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><path d="m4 13 9-9m-4 9 4-4"/></svg></button>
 <script src="/assets/app.js" defer></script>
 <script src="/assets/desktop-ui.js" defer></script>

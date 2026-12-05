@@ -345,7 +345,8 @@ def summarize_job(ids, engine, language, model=None):
         raise RuntimeError("Settings changed (selected model). Preview the selected input again.")
     done = list(PREPARED)
     PREVIEW = {**PREVIEW, "ready": False}
-    s = config.run_settings({**settings(), "language": language}, engine, selected_model)
+    s = {**config.run_settings({**settings(), "language": language}, engine, selected_model),
+         "effort": PREVIEW["options"].get("effort", "")}
     if any(v["cache_key"] != cache_key(v, engine, language, s, PREVIEW["options"]) for v in done):
         raise RuntimeError("Settings changed. Preview again before running.")
     uncached = [v for v in done if not v["cached"]]
@@ -418,7 +419,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/":
             return self.send(200, (Path(__file__).parent / "web/index.html").read_bytes(), "text/html")
-        if self.path in ("/assets/styles.css", "/assets/app.js", "/assets/markdown.js", "/assets/library-ui.js", "/assets/settings-ui.js", "/assets/desktop-ui.js", "/assets/loaders.js", "/assets/motion.js", "/assets/scout.svg"):
+        if self.path in ("/assets/styles.css", "/assets/app.js", "/assets/markdown.js", "/assets/library-ui.js", "/assets/settings-ui.js", "/assets/dropdown.js", "/assets/desktop-ui.js", "/assets/loaders.js", "/assets/motion.js", "/assets/scout.svg"):
             name = self.path.rsplit("/", 1)[1]
             kind = {"css": "text/css", "svg": "image/svg+xml"}.get(name.rsplit(".", 1)[1], "text/javascript")
             return self.send(200, (Path(__file__).parent / "web" / name).read_bytes(), kind)
@@ -525,7 +526,7 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     if self.path == "/api/prepare":
                         options = body.get("options", {"depth": "text"})
-                        if not isinstance(options, dict) or options.get("depth") not in ("text", "auto", "ocr") or not isinstance(options.get("length", "standard"), str) or options.get("length", "standard") not in LENGTHS:
+                        if not isinstance(options, dict) or options.get("depth") not in ("text", "auto", "ocr") or not isinstance(options.get("length", "standard"), str) or options.get("length", "standard") not in LENGTHS or options.get("effort", "") not in ("",) + engines.EFFORTS:
                             error = "Invalid input mode."
                         else:
                             ok = start("prepare", prepare_job, chosen, engine, language, options, model)
@@ -559,7 +560,7 @@ class Handler(BaseHTTPRequestHandler):
                 error = str(exc)
         elif self.path == "/api/terminal":
             try:
-                result = engines.open_terminal(body.get("engine"),body.get("model", ""),body.get("profile","isolated"),BASE)
+                result = engines.open_terminal(body.get("engine"),body.get("model", ""),body.get("profile","isolated"),BASE,body.get("effort", ""))
                 log(f"$ requested {result['provider']} terminal | model: {result['model']} | context: {result['profile']}")
             except (ValueError,RuntimeError,OSError) as exc:
                 error = str(exc)
@@ -593,6 +594,7 @@ def main():
     parser.add_argument('--doctor',action='store_true',help='Show local capabilities without model calls')
     parser.add_argument('--test-engine',choices=config.PROVIDERS,help='Explicitly run one tiny isolated summarizer check')
     parser.add_argument('--model',help='Exact model ID/alias for --test-engine')
+    parser.add_argument('--effort',choices=engines.EFFORTS,help='Reasoning effort for --test-engine')
     args=parser.parse_args()
     if args.selftest:
         return selftest()
@@ -607,6 +609,7 @@ def main():
     if args.test_engine:
         selection=config.run_settings(settings(),args.test_engine,args.model)
         selection['engine_timeout']=30
+        selection['effort']=args.effort or ''
         prompt=build_prompt([dict(id='scout-check',channel='local fixture',title='Local check',date='2026-11-17',
                                   transcript='[00:00:00] Scout keeps notes locally. A user explicitly chooses when to summarize.')],'en')
         answer,usage=engines.run(args.test_engine,prompt,selection,log)
@@ -619,6 +622,7 @@ def main():
         from . import desktop
         native=desktop.runtime()
     Handler.engines=engines.available()
+    threading.Thread(target=engines.load_agy_models,daemon=True).start()
     Handler.language=settings()["language"]
     server=ThreadingHTTPServer(("127.0.0.1",args.port),Handler)
     url=f"http://127.0.0.1:{server.server_port}"

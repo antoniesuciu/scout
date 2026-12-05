@@ -59,8 +59,9 @@ Log in to each CLI in your terminal first. Scout never performs a subscription l
    and makes no model calls. Tick **Check for new videos when Scout opens** to run it on launch.
 3. **Pick videos.** Tick rows in the inbox, or open one and choose **Summarize just this video**.
    Removed videos (× on a row, Undo for 8 s) are not brought back by later checks.
-4. **Choose the engine.** Pick **Claude / Codex / Antigravity** and a model. Leave the model blank to use
-   the CLI default. Choose a **Summary length** and **What the AI reads**.
+4. **Choose the engine.** Pick **Claude / Codex / Antigravity**, then a model and an effort (Low or
+   Medium) from the dropdowns. Only the smaller models are listed; **CLI default** uses the CLI's own
+   choice. Choose a **Summary length** and **What the AI reads**.
 5. **Prepare (free), then Summarize.** Prepare downloads transcripts and shows word counts, cache
    hits and how many model calls the run will make. Identical inputs reuse cached summaries. If part
    of a batch fails, only the failed videos need another model call.

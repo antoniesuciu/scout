@@ -64,6 +64,21 @@ class SessionTests(unittest.TestCase):
             self.assertEqual(launch.argv[launch.argv.index('--model')+1],'gemini-4-hydrogen-low')
             self.assertEqual(list(Path(launch.cwd).iterdir()),[])
 
+    def test_effort_reaches_each_cli_in_its_own_form(self):
+        with engines.session('claude','haiku',effort='medium') as launch:
+            self.assertEqual(launch.argv[launch.argv.index('--effort')+1],'medium')
+        with engines.session('codex','light-model',effort='low') as launch:
+            self.assertIn('model_reasoning_effort="low"',launch.argv)
+            self.assertLess(launch.argv.index('model_reasoning_effort="low"'),launch.argv.index('exec'))
+        with engines.session('agy','gemini-4-hydrogen',effort='medium') as launch:
+            self.assertEqual(launch.argv[launch.argv.index('--model')+1],'gemini-4-hydrogen-medium')
+            self.assertNotIn('--effort',launch.argv)
+        with engines.session('agy','',effort='low') as launch:
+            self.assertEqual(launch.argv[launch.argv.index('--effort')+1],'low')
+        with self.assertRaisesRegex(ValueError,'low or medium'):
+            with engines.session('claude','haiku',effort='max'):
+                pass
+
     def test_configured_context_is_forbidden_for_headless_jobs(self):
         with self.assertRaisesRegex(ValueError,'always run isolated'):
             with engines.session('claude',configured=True):
@@ -104,10 +119,13 @@ class SessionTests(unittest.TestCase):
 
     def test_model_suggestions_read_only_non_secret_catalog_fields(self):
         (self.root/'codex/models_cache.json').write_text(json.dumps({'models':[
-            {'slug':'heavy-model','visibility':'list','private_metadata':'never-return'},
+            {'slug':'light-model','visibility':'list','private_metadata':'never-return','description':'Fast model.'},
+            {'slug':'big-model','visibility':'list','description':'Our most capable model.'},
+            {'slug':'old-model','visibility':'list','description':'Legacy model.'},
             {'slug':'hidden-model','visibility':'hide'}, {'slug':'--bad'}]}))
         choices=engines.model_choices()
-        self.assertEqual(choices['codex'],['heavy-model'])
+        self.assertEqual(choices['codex'],['light-model'])
+        self.assertEqual(choices['claude'],['haiku','sonnet'])
         self.assertNotIn('never-return',json.dumps(choices))
 
 
@@ -124,3 +142,13 @@ class DesktopPathTests(unittest.TestCase):
                 with engines.session('codex') as launch:
                     self.assertEqual(launch.env['PATH'].split(os.pathsep)[:2],[newest,'/usr/bin'])
 
+
+class AgyModelListTests(unittest.TestCase):
+    def test_agy_models_listing_becomes_suggestions_and_bad_lines_are_skipped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fake=Path(directory)/'agy'
+            fake.write_text('#!/bin/sh\necho "Fetching available models..."\nprintf "gemini-4-hydrogen-high\\tGemini 4 Hydrogen (High)\\n--evil\\tBad\\ngemini-4-hydrogen-low\\tLow\\nclaude-opus-5-5-low\\tOpus\\ngemini-pro-orchestrator-low\\tOrch\\n"\n')
+            fake.chmod(0o755)
+            with patch('scout.engines.which',return_value=str(fake)),patch.object(engines,'AGY_MODELS',[]):
+                engines.load_agy_models()
+                self.assertEqual(engines.model_choices()['agy'],['gemini-4-hydrogen'])

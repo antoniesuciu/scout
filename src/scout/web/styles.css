@@ -336,3 +336,18 @@ html[data-theme="paper"] .discovery{display:grid;grid-template-columns:1fr;gap:1
 .lang-add .btn{min-height:34px;padding:0 10px;color:var(--muted)}
 .lang-form{display:grid;grid-template-columns:1fr auto auto;gap:6px;width:100%;animation:sl-rise .2s var(--ease)}
 .lang-form .field,.lang-form .btn{min-height:36px}
+/* Themed dropdowns (model, effort, frame sampling) replace native selects. */
+.model-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
+.dd{position:relative}
+.dd-button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;cursor:pointer;transition:border-color .15s var(--ease)}
+.dd-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-button:hover,.dd-button[aria-expanded="true"]{border-color:var(--muted)}
+.dd-button svg{flex:none;color:var(--muted);transition:transform .18s var(--ease)}
+.dd-button[aria-expanded="true"] svg{transform:rotate(180deg)}
+.dd-list{position:absolute;left:0;top:calc(100% + 4px);z-index:15;min-width:100%;max-height:260px;overflow-y:auto;margin:0;padding:4px;list-style:none;
+  background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 14px 36px rgba(0,0,0,.35)}
+.dd-list:focus{outline:none}
+.dd-list li{display:flex;align-items:center;gap:12px;min-height:36px;padding:0 10px;border-radius:5px;font-size:13px;color:var(--text);white-space:nowrap;cursor:pointer}
+.dd-list li.active,.dd-list li:hover{background:var(--line)}
+.dd-list li[aria-selected="true"]{color:var(--accent);font-weight:600}
+.dd-list li[aria-selected="true"]::after{content:'';margin-left:auto;flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent)}

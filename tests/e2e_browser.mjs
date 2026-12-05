@@ -173,6 +173,26 @@ await step('new note: inline name field, then the editor opens', async () => {
   assert.equal(await js(`return $('note-editor').value`), '# Ideas\n\n');
   await js(`document.querySelector('#views [data-v="inbox"]').click()`);
 });
+await step('model and effort dropdowns: mouse, keyboard, Escape and outside click', async () => {
+  const center = async sel => js(`const b=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]`);
+  const click = async sel => { await js(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'center'})`); const [x, y] = await center(sel);
+    for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', {type, x, y, button: 'left', clickCount: 1}); };
+  const key = async k => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', {type, key: k, code: k}); };
+  await js(`document.getElementById('ai-options').open=true;document.querySelector('#engines [data-v="claude"]').click()`);
+  await click('#model .dd-button');
+  await until(`!document.querySelector('#model .dd-list').hidden&&document.activeElement===document.querySelector('#model .dd-list')`, 'model list open + focused');
+  assert.deepEqual(await js(`return [...document.querySelectorAll('#model [role=option]')].map(o=>o.dataset.v)`), ['', 'haiku', 'sonnet']);
+  await key('End'); await key('Enter');
+  await until(`ui.models.claude==='sonnet'&&document.querySelector('#model .dd-list').hidden&&document.activeElement===document.querySelector('#model .dd-button')`, 'sonnet chosen by keyboard');
+  await click('#effort .dd-button'); await until(`!document.querySelector('#effort .dd-list').hidden`, 'effort open');
+  await click('#effort [data-v="medium"]');
+  await until(`ui.effort==='medium'&&inputOptions().effort==='medium'&&$('ai-summary').textContent.includes('medium effort')`, 'medium effort chosen');
+  await click('#effort .dd-button'); await key('Escape');
+  await until(`document.querySelector('#effort .dd-list').hidden`, 'Escape closes');
+  await click('#model .dd-button'); await click('#lengths [data-v="brief"]');
+  await until(`document.querySelector('#model .dd-list').hidden&&ui.models.claude==='sonnet'`, 'outside click closes without changing');
+  await js(`ui.effort='low';ui.models.claude='haiku';render()`);
+});
 await step('narrow window: opening a video scrolls its reader into view', async () => {
   await send('Emulation.setDeviceMetricsOverride', {width: 900, height: 700, deviceScaleFactor: 1, mobile: false});
   await js(`scrollTo(0,0);document.querySelector('[data-open="bbbbbbbbbbb"]').click()`);
