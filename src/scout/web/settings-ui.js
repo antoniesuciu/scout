@@ -43,7 +43,7 @@ globalThis.SettingsPanel = class {
     catch(error){this.$('settings-status').textContent=error.message;}
   }
   async saveModel(){
-    try{const engine=this.ui.engine,model=this.$('default-model').value.trim();const data=await this.patch({engine_models:{[engine]:model}});this.ui.models[engine]=model;this.data=data;this.$('settings-json').value=JSON.stringify(data,null,2);this.$('settings-status').textContent='Model default saved.';this.notify('Model default saved.');}
+    try{const engine=this.ui.engine,model=this.$('default-model').value.trim();const models={...this.ui.models};delete models[engine];const data=await this.patch({engine_models:{[engine]:model},ui:{models}});this.ui.models=models;this.data=data;this.$('settings-json').value=JSON.stringify(data,null,2);this.$('settings-status').textContent='Model default saved.';this.notify('Model default saved.');}
     catch(error){this.$('settings-status').textContent=error.message;}
   }
 };

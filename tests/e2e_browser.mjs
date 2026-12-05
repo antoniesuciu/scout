@@ -187,11 +187,15 @@ await step('model and effort dropdowns: mouse, keyboard, Escape and outside clic
   await click('#effort .dd-button'); await until(`!document.querySelector('#effort .dd-list').hidden`, 'effort open');
   await click('#effort [data-v="medium"]');
   await until(`ui.effort==='medium'&&inputOptions().effort==='medium'&&$('ai-summary').textContent.includes('medium effort')`, 'medium effort chosen');
+  await until(`await fetch('/api/settings').then(r=>r.json()).then(s=>s.ui.models.claude==='sonnet'&&s.ui.effort==='medium'&&s.ui.engine==='claude')`, 'last-used model and effort saved');
   await click('#effort .dd-button'); await key('Escape');
   await until(`document.querySelector('#effort .dd-list').hidden`, 'Escape closes');
   await click('#model .dd-button'); await click('#lengths [data-v="brief"]');
   await until(`document.querySelector('#model .dd-list').hidden&&ui.models.claude==='sonnet'`, 'outside click closes without changing');
-  await js(`ui.effort='low';ui.models.claude='haiku';render()`);
+  // A desktop restart gets a new port and so empty browser storage: choices must come back from settings.json.
+  await js(`localStorage.clear();window.oldPage=true`); await send('Page.reload');
+  await until(`!window.oldPage&&typeof modelForRun==='function'&&preferencesLoaded&&modelForRun()==='sonnet'&&ui.effort==='medium'&&ui.engine==='claude'`, 'choices restored after restart');
+  await js(`document.getElementById('ai-options').open=true;ui.effort='low';ui.models.claude='haiku';render()`);
 });
 await step('narrow window: opening a video scrolls its reader into view', async () => {
   await send('Emulation.setDeviceMetricsOverride', {width: 900, height: 700, deviceScaleFactor: 1, mobile: false});

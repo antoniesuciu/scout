@@ -6,10 +6,13 @@ from urllib.parse import urlsplit
 from . import pipeline
 
 PROVIDERS = ('claude', 'codex', 'agy')
+EFFORTS = ('low', 'medium')  # higher effort is overkill for summaries
 MODEL = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}')
 UI_CHOICES = dict(theme=('ink','paper','phosphor'), font=('sans','serif','mono'),
-                  size=('s','m','l'), density=('comfortable','compact'), fileView=('rendered','raw'), checkOnOpen=('off','on'))
-UI_DEFAULTS = dict(theme='ink', font='sans', size='m', density='comfortable', fileView='rendered', checkOnOpen='off', skipChannels=[], languages=[])
+                  size=('s','m','l'), density=('comfortable','compact'), fileView=('rendered','raw'), checkOnOpen=('off','on'),
+                  engine=PROVIDERS, effort=EFFORTS)
+UI_DEFAULTS = dict(theme='ink', font='sans', size='m', density='comfortable', fileView='rendered', checkOnOpen='off', skipChannels=[], languages=[],
+                   engine='claude', effort='low', models={})
 
 
 def model_name(value):
@@ -30,7 +33,7 @@ def load(path=None):
     raw = pipeline.read_json(path, {}) if not path.exists() else json.loads(pipeline.strip_comments(path.read_text()))
     if not isinstance(raw,dict) or not isinstance(raw.get('engine_models',{}),dict) or not isinstance(raw.get('ui',{}),dict):
         raise ValueError('Settings, engine_models and ui must be JSON objects.')
-    models = dict(claude=raw.get('model', 'haiku'), codex='', agy='')
+    models = dict(claude=raw.get('model', 'haiku'), codex='gpt-6.1-terra', agy='gemini-4-hydrogen')
     # Retired providers (gemini) may linger in old settings; drop them so saves keep validating.
     models.update({k: v for k, v in raw.get('engine_models', {}).items() if k in PROVIDERS})
     return {**pipeline.DEFAULTS, 'channels':[], **raw, 'engine_models': models,
@@ -60,6 +63,12 @@ def save(patch, path=None):
         raise ValueError('skipChannels must be a list of channel names.')
     for key, value in result['ui'].items():
         if key == 'skipChannels':
+            continue
+        if key == 'models':  # last model used per provider; engine_models holds the defaults
+            if not isinstance(value, dict) or set(value) - set(PROVIDERS):
+                raise ValueError('models must map providers to model names.')
+            for model in value.values():
+                model_name(model)
             continue
         if key == 'languages':
             if not isinstance(value, list) or len(value) > 12 or not all(pipeline.valid_language(n) and n != 'en' for n in value):

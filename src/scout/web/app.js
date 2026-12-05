@@ -15,15 +15,16 @@ const seenRows = new Set();
 const picked = new Set();
 let searchFiles = new Set(), searchKeys = new Set(), searchTimer;
 const MODEL_SUGGESTIONS={claude:['haiku','sonnet'],codex:[],agy:[]};
-const modelPick=new Dropdown($('model'),{label:'Model',onChange:value=>{ui.models[ui.engine]=value;remember();render();}});
-const effortPick=new Dropdown($('effort'),{label:'Effort',onChange:value=>{ui.effort=value;remember();render();}});
+// Last-used engine, model and effort live in settings.json: the desktop window's random port resets browser storage.
+const modelPick=new Dropdown($('model'),{label:'Model',onChange:value=>{ui.models={...ui.models,[ui.engine]:value};savePreference({models:ui.models});}});
+const effortPick=new Dropdown($('effort'),{label:'Effort',onChange:value=>{ui.effort=value;savePreference({effort:value});}});
 const framePick=new Dropdown($('frame-method'),{label:'Frame sampling',onChange:()=>render()});
 framePick.value='periodic';
 const remember=()=>{try{localStorage.setItem('scout-ui',JSON.stringify(ui));}catch(error){}};
 const modelForRun=()=>ui.models[ui.engine]??S.engine_models?.[ui.engine]??'';
 const files=new FileLibrary({$,esc,changed:()=>render(),notify:message=>{note=message;render();}});
 const preferences=new SettingsPanel({$,ui,repaint:()=>renderSettings(),notify:message=>{note=message;render();},saved:data=>{
-  S.preferences=data.ui;S.engine_models=data.engine_models;S.language=data.language;ui.models={...data.engine_models};
+  S.preferences=data.ui;S.engine_models=data.engine_models;S.language=data.language;
   Object.assign(ui,data.ui);ui.lang=data.language;remember();render();
 }});
 
@@ -44,7 +45,7 @@ async function refresh(force) {
     raw = text;
     S = JSON.parse(text);
     if(!preferencesLoaded){
-      Object.assign(ui,S.preferences||{});ui.lang=S.language||'en';ui.models={...(S.engine_models||{}),...(ui.models||{})};
+      Object.assign(ui,S.preferences||{});ui.lang=S.language||'en';ui.models={...(S.preferences?.models||{})};
       preferences.resetDraft();preferencesLoaded=true;
       autoCheck();
     }
@@ -72,6 +73,7 @@ function segs(el, key, pairs, off) {
     if(draftKey){preferences.preview(key,b.dataset.v);return;}
     ui[key] = b.dataset.v;
     if(key==='view' && ui.view==='library')files.refresh();
+    if(key==='engine')savePreference({engine:ui.engine});
     if(key==='lang')preferences.patch({language:ui.lang},false).catch(error=>{note=error.message;render();});
     if(['theme','font','size','density','fileView'].includes(key))preferences.appearance();
     try { localStorage.setItem('scout-ui', JSON.stringify(ui)); } catch (err) {}

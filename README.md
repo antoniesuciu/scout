@@ -61,7 +61,9 @@ Log in to each CLI in your terminal first. Scout never performs a subscription l
    Removed videos (× on a row, Undo for 8 s) are not brought back by later checks.
 4. **Choose the engine.** Pick **Claude / Codex / Antigravity**, then a model and an effort (Low or
    Medium) from the dropdowns. Only the smaller models are listed; **CLI default** uses the CLI's own
-   choice. Choose a **Summary length** and **What the AI reads**.
+   choice. Defaults: Claude `haiku` (Haiku 5.5), Codex `gpt-6.1-terra`, Antigravity `gemini-4-hydrogen`,
+   all at Low effort. Scout remembers your last engine, model and effort in `settings.json`, so they
+   survive restarts. Choose a **Summary length** and **What the AI reads**.
 5. **Prepare (free), then Summarize.** Prepare downloads transcripts and shows word counts, cache
    hits and how many model calls the run will make. Identical inputs reuse cached summaries. If part
    of a batch fails, only the failed videos need another model call.

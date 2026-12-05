@@ -40,7 +40,21 @@ class SettingsPersistence(unittest.TestCase):
             path=Path(directory)/'settings.json'
             path.write_text('{"channels":[],"engine_models":{"claude":"haiku","gemini":"flash"}}')
             config.save({'engine_models':{'agy':'gemini-4-hydrogen-low'}},path)
-            self.assertEqual(config.load(path)['engine_models'],{'claude':'haiku','codex':'','agy':'gemini-4-hydrogen-low'})
+            self.assertEqual(config.load(path)['engine_models'],{'claude':'haiku','codex':'gpt-6.1-terra','agy':'gemini-4-hydrogen-low'})
+
+    def test_last_used_engine_model_and_effort_persist_beside_the_defaults(self):
+        import tempfile
+        from scout import config
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'settings.json';path.write_text('{"channels":[]}')
+            fresh=config.load(path)
+            self.assertEqual((fresh['ui']['engine'],fresh['ui']['effort'],fresh['ui']['models']),('claude','low',{}))
+            self.assertEqual(fresh['engine_models'],{'claude':'haiku','codex':'gpt-6.1-terra','agy':'gemini-4-hydrogen'})
+            config.save({'ui':{'engine':'codex','effort':'medium','models':{'codex':'gpt-6-luna','claude':''}}},path)
+            saved=config.load(path)['ui']
+            self.assertEqual((saved['engine'],saved['effort'],saved['models']),('codex','medium',{'codex':'gpt-6-luna','claude':''}))
+            for bad in ({'effort':'max'},{'engine':'gemini'},{'models':{'gemini':'flash'}},{'models':{'claude':'--x'}}):
+                with self.assertRaises(ValueError):config.save({'ui':bad},path)
 
     def test_invalid_settings_do_not_modify_file(self):
         import tempfile
