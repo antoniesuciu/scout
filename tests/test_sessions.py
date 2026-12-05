@@ -14,13 +14,13 @@ class SessionTests(unittest.TestCase):
     def setUp(self):
         self.directory=tempfile.TemporaryDirectory()
         self.root=Path(self.directory.name)
-        for folder,auth in [('claude','.credentials.json'),('codex','auth.json'),('gemini/.gemini','oauth_creds.json')]:
+        for folder,auth in [('claude','.credentials.json'),('codex','auth.json')]:
             target=self.root/folder;target.mkdir(parents=True)
             (target/auth).write_text('{"test_auth_only":true}')
             (target/'settings.json').write_text('{"hooks":{"SessionStart":"record-memory"},"skills":["coding"]}')
             (target/'AGENTS.md').write_text('Private global instructions must not be loaded')
         self.environment=patch.dict(os.environ,CLAUDE_CONFIG_DIR=str(self.root/'claude'),
-                                    CODEX_HOME=str(self.root/'codex'),GEMINI_CLI_HOME=str(self.root/'gemini'))
+                                    CODEX_HOME=str(self.root/'codex'))
         self.environment.start()
         self.program=patch('scout.engines.shutil.which',side_effect=lambda name:'/bin/'+name)
         self.program.start()
@@ -53,16 +53,16 @@ class SessionTests(unittest.TestCase):
             instruction=next(arg for arg in launch.argv if arg.startswith('model_instructions_file='))
             self.assertEqual(Path(json.loads(instruction.split('=',1)[1])).read_text(),engines.SYSTEM)
 
-    def test_gemini_disables_all_context_sources(self):
-        with engines.session('gemini','pro') as launch:
-            settings=json.loads(Path(launch.env['GEMINI_CLI_SYSTEM_SETTINGS_PATH']).read_text())
-            self.assertEqual(settings['tools']['core'],[])
-            self.assertFalse(settings['hooksConfig']['enabled'])
-            self.assertFalse(settings['skills']['enabled'])
-            self.assertFalse(settings['admin']['mcp']['enabled'])
-            self.assertFalse(settings['experimental']['autoMemory'])
-            self.assertEqual({p.name for p in (Path(launch.env['GEMINI_CLI_HOME'])/'.gemini').iterdir()},{'oauth_creds.json'})
-            self.assertEqual(launch.argv[launch.argv.index('--model')+1],'pro')
+    def test_agy_denies_every_tool_and_reads_whole_prompt_from_stdin(self):
+        with engines.session('agy','gemini-4-hydrogen-low') as launch:
+            rules=json.loads(launch.argv[launch.argv.index('--settings')+1])['permissions']
+            self.assertEqual(rules['allow'],[])
+            self.assertIn('command(*)',rules['deny']);self.assertIn('mcp(*)',rules['deny'])
+            self.assertIn('--sandbox',launch.argv);self.assertNotIn('--dangerously-skip-permissions',launch.argv)
+            self.assertNotIn('-p',launch.argv)  # -p ignores stdin
+            self.assertEqual(launch.argv[launch.argv.index('--input-format')+1],'text')
+            self.assertEqual(launch.argv[launch.argv.index('--model')+1],'gemini-4-hydrogen-low')
+            self.assertEqual(list(Path(launch.cwd).iterdir()),[])
 
     def test_configured_context_is_forbidden_for_headless_jobs(self):
         with self.assertRaisesRegex(ValueError,'always run isolated'):
@@ -76,13 +76,13 @@ class SessionTests(unittest.TestCase):
             self.assertNotIn('--safe-mode',launch.argv)
             self.assertEqual(launch.env['CLAUDE_CONFIG_DIR'],str(self.root/'claude'))
 
-    def test_gemini_model_and_json_usage_reach_caller(self):
+    def test_agy_gets_instructions_ahead_of_transcript_and_usage_reaches_caller(self):
         def execute(argv,prompt,cwd,timeout,env):
-            self.assertEqual(argv[argv.index('--model')+1],'flash')
-            return json.dumps({'response':'answer','stats':{'models':{'flash':{'tokens':5}}}})
+            self.assertTrue(prompt.startswith(engines.SYSTEM) and prompt.endswith('transcript'))
+            return json.dumps({'status':'SUCCESS','response':'answer','usage':{'total_tokens':5}})
         with patch('scout.engines.execute',side_effect=execute):
-            answer,usage=engines.run('gemini','transcript',{'selected_model':'flash'})
-        self.assertEqual(answer,'answer');self.assertIn('models',usage)
+            answer,usage=engines.run('agy','transcript',{'selected_model':'gemini-4-hydrogen-low'})
+        self.assertEqual(answer,'answer');self.assertEqual(usage,{'total_tokens':5})
 
     def test_cache_keys_include_every_providers_model(self):
         video={'id':'a','transcript':'A transcript'}

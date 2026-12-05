@@ -25,13 +25,22 @@ class SettingsPersistence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'settings.json'
             path.write_text('{"channels":[], "language":"en"}')
-            config.save({'engine_models':{'claude':'opus','codex':'my-model','gemini':'pro'},
+            config.save({'engine_models':{'claude':'opus','codex':'my-model','agy':'pro'},
                          'ui':{'font':'serif','size':'l','theme':'paper'}},path)
             restored=config.load(path)
-            self.assertEqual(restored['engine_models'],{'claude':'opus','codex':'my-model','gemini':'pro'})
+            self.assertEqual(restored['engine_models'],{'claude':'opus','codex':'my-model','agy':'pro'})
             self.assertEqual(restored['ui']['font'],'serif')
             self.assertEqual(restored['ui']['size'],'l')
             self.assertEqual(restored['channels'],[])
+
+    def test_retired_gemini_entry_in_old_settings_still_saves(self):
+        import tempfile
+        from scout import config
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'settings.json'
+            path.write_text('{"channels":[],"engine_models":{"claude":"haiku","gemini":"flash"}}')
+            config.save({'engine_models':{'agy':'gemini-4-hydrogen-low'}},path)
+            self.assertEqual(config.load(path)['engine_models'],{'claude':'haiku','codex':'','agy':'gemini-4-hydrogen-low'})
 
     def test_invalid_settings_do_not_modify_file(self):
         import tempfile

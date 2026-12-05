@@ -5,7 +5,7 @@ import re
 from urllib.parse import urlsplit
 from . import pipeline
 
-PROVIDERS = ('claude', 'codex', 'gemini')
+PROVIDERS = ('claude', 'codex', 'agy')
 MODEL = re.compile(r'[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}')
 UI_CHOICES = dict(theme=('ink','paper','phosphor'), font=('sans','serif','mono'),
                   size=('s','m','l'), density=('comfortable','compact'), fileView=('rendered','raw'), checkOnOpen=('off','on'))
@@ -30,8 +30,9 @@ def load(path=None):
     raw = pipeline.read_json(path, {}) if not path.exists() else json.loads(pipeline.strip_comments(path.read_text()))
     if not isinstance(raw,dict) or not isinstance(raw.get('engine_models',{}),dict) or not isinstance(raw.get('ui',{}),dict):
         raise ValueError('Settings, engine_models and ui must be JSON objects.')
-    models = dict(claude=raw.get('model', 'haiku'), codex='', gemini='flash')
-    models.update(raw.get('engine_models', {}))
+    models = dict(claude=raw.get('model', 'haiku'), codex='', agy='')
+    # Retired providers (gemini) may linger in old settings; drop them so saves keep validating.
+    models.update({k: v for k, v in raw.get('engine_models', {}).items() if k in PROVIDERS})
     return {**pipeline.DEFAULTS, 'channels':[], **raw, 'engine_models': models,
             'engine_timeout': raw.get('engine_timeout', 180),
             'ui': {**UI_DEFAULTS, **raw.get('ui', {})}, 'test': False}

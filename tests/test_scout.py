@@ -68,11 +68,22 @@ class EngineTests(unittest.TestCase):
         with patch('scout.engines.shutil.which', return_value='/bin/codex'), patch('scout.engines.execute', side_effect=execute):
             self.assertEqual(engines.run('codex', 'text', {})[0], 'answer')
 
-    def test_agy_fails_before_any_model_call(self):
-        with patch('scout.engines.shutil.which', return_value='/bin/agy'), patch('scout.engines.execute') as execute:
-            with self.assertRaisesRegex(RuntimeError, 'no verified tool-free'):
+    def test_agy_denies_every_tool_and_reads_json_response(self):
+        def execute(argv, prompt, cwd, timeout, env=None):
+            rules = json.loads(argv[argv.index('--settings') + 1])['permissions']['deny']
+            self.assertTrue({'command(*)', 'read_file(*)', 'write_file(*)', 'read_url(*)', 'mcp(*)'} <= set(rules))
+            self.assertIn('--sandbox', argv)
+            self.assertNotIn('--dangerously-skip-permissions', argv)
+            self.assertTrue(prompt.endswith('text'))
+            return json.dumps({'status': 'SUCCESS', 'response': 'answer', 'usage': {'total_tokens': 3}})
+        with patch('scout.engines.shutil.which', return_value='/bin/agy'), patch('scout.engines.execute', side_effect=execute):
+            self.assertEqual(engines.run('agy', 'text', {}), ('answer', {'total_tokens': 3}))
+
+    def test_agy_error_status_is_a_failure(self):
+        with patch('scout.engines.shutil.which', return_value='/bin/agy'), \
+             patch('scout.engines.execute', return_value=json.dumps({'status': 'ERROR', 'response': ''})):
+            with self.assertRaisesRegex(RuntimeError, 'agy returned an error'):
                 engines.run('agy', 'text', {})
-            execute.assert_not_called()
 
     def test_timeout_is_bounded(self):
         with tempfile.TemporaryDirectory() as directory:

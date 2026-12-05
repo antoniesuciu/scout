@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white">
   <img alt="Ubuntu desktop" src="https://img.shields.io/badge/desktop-Ubuntu%20GTK%2FWebKit-E95420?logo=ubuntu&logoColor=white">
-  <img alt="Claude, Codex, Gemini" src="https://img.shields.io/badge/engines-Claude%20%7C%20Codex%20%7C%20Gemini-555">
+  <img alt="Claude, Codex, Antigravity" src="https://img.shields.io/badge/engines-Claude%20%7C%20Codex%20%7C%20Antigravity-555">
   <img alt="Local first" src="https://img.shields.io/badge/data-local%20only-2ea44f">
 </p>
 
@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> Scout runs the AI CLIs you already pay for (Claude, Codex, Gemini) under your existing subscription.
+> Scout runs the AI CLIs you already pay for (Claude, Codex, Antigravity) under your existing subscription.
 > Discovery, transcripts and input preparation never call a model. Nothing goes to an AI until you
 > press **Summarize**.
 
@@ -59,7 +59,7 @@ Log in to each CLI in your terminal first. Scout never performs a subscription l
    and makes no model calls. Tick **Check for new videos when Scout opens** to run it on launch.
 3. **Pick videos.** Tick rows in the inbox, or open one and choose **Summarize just this video**.
    Removed videos (× on a row, Undo for 8 s) are not brought back by later checks.
-4. **Choose the engine.** Pick **Claude / Codex / Gemini** and a model. Leave the model blank to use
+4. **Choose the engine.** Pick **Claude / Codex / Antigravity** and a model. Leave the model blank to use
    the CLI default. Choose a **Summary length** and **What the AI reads**.
 5. **Prepare (free), then Summarize.** Prepare downloads transcripts and shows word counts, cache
    hits and how many model calls the run will make. Identical inputs reuse cached summaries. If part
@@ -108,8 +108,12 @@ back on for a headless run.
   Hooks, plugins, skill discovery and shell/web/apps/browser/image features are disabled, and a
   minimal summarizer prompt replaces the coding instructions. This does not guarantee that the CLI
   exposes no built-in tools at all.
-- **Gemini:** auth-only home, empty core-tool allowlist, hooks/skills/MCP/auto-memory/extensions
-  disabled, minimal system instructions. Temporary session data is deleted when the run finishes.
+- **Antigravity (`agy`):** its home cannot be relocated, so isolation is per session: every tool
+  action is denied (`command`, `read_file`, `write_file`, URLs, MCP), the terminal is sandboxed and
+  the working directory is empty. A live check confirmed shell, file-read and file-write attempts are
+  denied. Antigravity still keeps its own conversation history in `~/.gemini/antigravity-cli`.
+
+Gemini CLI was removed: Google retired its personal login in favour of Antigravity.
 
 API-key and cloud-routing environment variables are removed, and Codex API-key credentials are
 refused. Each engine process group has a timeout (`engine_timeout`, 180 s by default) and is not
@@ -183,11 +187,14 @@ Live engine checks use a little subscription quota and keep isolation on:
 ```sh
 ./scout --test-engine claude --model haiku
 ./scout --test-engine codex
-./scout --test-engine gemini --model flash
+./scout --test-engine agy     # Antigravity: every tool denied, terminal sandboxed
 ```
 
-> [!WARNING]
-> No provider has completed a live summary through these adapters inside the restricted sandbox.
+Scout finds CLIs installed with nvm or npm (`~/.nvm/versions/node/*/bin`, `~/.npm-global/bin`, `~/.local/bin`)
+even when the desktop launcher's PATH lacks them. Run `agy` once in a terminal to sign in before first use.
+
+> [!NOTE]
+> Claude, Codex and Antigravity each passed a live isolated summary from the desktop launcher's PATH (2026-12-05).
 > The desktop launch and reading preview have been confirmed on a real desktop. The latest Save flow
 > and frameless controls still need checking. See [validation](docs/VALIDATION.md) and the
 > [design audit](docs/DESIGN-AUDIT.md) for what has been tested and what is still open.

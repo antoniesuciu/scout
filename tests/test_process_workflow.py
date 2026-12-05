@@ -30,24 +30,24 @@ with open(os.environ['SCOUT_TEST_CALLS'],'a') as calls:calls.write(name+'\\n')
 ids=re.findall(r'=== ID: (\\S+) \\|',prompt)
 answer=json.dumps({key:{'thesis':'Notes remain local','points':['Users choose summary inputs'],'tickers':[],'check':[]} for key in ids})
 if name=='claude':print(json.dumps({'result':answer,'usage':{'input_tokens':20}}))
-elif name=='gemini':print(json.dumps({'response':answer,'stats':{'models':{}}}))
+elif name=='agy':print(json.dumps({'status':'SUCCESS','response':answer,'usage':{}}))
 else:Path(args[args.index('-o')+1]).write_text(answer)
 '''
 
 class ProcessWorkflowTests(unittest.TestCase):
     def test_three_provider_workflows_prepare_export_and_reuse_cache(self):
-        for provider in ('claude','codex','gemini'):
+        for provider in ('claude','codex','agy'):
             with self.subTest(provider=provider),tempfile.TemporaryDirectory() as directory,ExitStack() as stack:
                 base=Path(directory);binaries=base/'.venv/bin';binaries.mkdir(parents=True)
                 def executable(name,body):
                     target=binaries/name;target.write_text('#!'+sys.executable+'\n'+body);target.chmod(0o755)
                 executable('yt-dlp',DOWNLOADER)
-                for name in ('claude','codex','gemini'):executable(name,ENGINE)
-                for folder in ('auth/claude','auth/codex','auth/gemini/.gemini'):(base/folder).mkdir(parents=True)
+                for name in ('claude','codex','agy'):executable(name,ENGINE)
+                for folder in ('auth/claude','auth/codex'):(base/folder).mkdir(parents=True)
                 settings=base/'settings.json';settings.write_text(json.dumps(dict(channels=[],language='en',warn_words=10000)))
                 stack.enter_context(patch.dict(os.environ,PATH=str(binaries)+os.pathsep+os.environ['PATH'],
                     CLAUDE_CONFIG_DIR=str(base/'auth/claude'),CODEX_HOME=str(base/'auth/codex'),
-                    GEMINI_CLI_HOME=str(base/'auth/gemini'),SCOUT_TEST_CALLS=str(base/'calls'),
+                    SCOUT_TEST_CALLS=str(base/'calls'),
                     OPENAI_API_KEY='dummy-never-used',ANTHROPIC_API_KEY='dummy-never-used'))
                 for target,key,value in ((app,'BASE',base),(app,'CACHE',base/'.cache'),
                     (app,'STATE_PATH',base/'scout.json'),(app.su,'SETTINGS_PATH',settings),

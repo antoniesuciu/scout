@@ -32,7 +32,7 @@ def available():
 
 def model_choices():
     """Non-secret local catalog only; never contact a model or load user configuration."""
-    choices=dict(claude=['haiku','sonnet','opus'],codex=[],gemini=['auto','flash','pro','flash-lite'])
+    choices=dict(claude=['haiku','sonnet','opus'],codex=[],agy=[])
     path=Path(os.environ.get('CODEX_HOME',str(Path.home()/'.codex')))/'models_cache.json'
     try:
         data=json.loads(path.read_text())
@@ -55,8 +55,8 @@ def environment():
         'ANTHROPIC_API_KEY','OPENAI_API_KEY','GEMINI_API_KEY','GOOGLE_API_KEY','ANTHROPIC_AUTH_TOKEN',
         'CLAUDE_CODE_USE_BEDROCK','CLAUDE_CODE_USE_VERTEX','CLAUDE_CODE_USE_FOUNDRY',
         'GOOGLE_GENAI_USE_VERTEXAI','GOOGLE_APPLICATION_CREDENTIALS',
-        'ANTHROPIC_BASE_URL','OPENAI_BASE_URL','GOOGLE_GEMINI_BASE_URL',
-        'CLAUDECODE','CLAUDE_CODE_ENTRYPOINT','GEMINI_SYSTEM_MD')}
+        'ANTHROPIC_BASE_URL','OPENAI_BASE_URL',
+        'CLAUDECODE','CLAUDE_CODE_ENTRYPOINT')}
 
 
 def auth_links(destination, source, filenames):
@@ -138,27 +138,16 @@ def session(name, model='', *, interactive=False, configured=False, project=None
                 output = root/'answer.txt'
                 argv += ['exec','--ephemeral','--ignore-user-config','--ignore-rules',
                          '--skip-git-repo-check','--color','never','-o',str(output),'-']
-        else:
+        elif name == 'agy':
             if not configured:
-                original = Path(os.environ.get('GEMINI_CLI_HOME', str(Path.home())))/'.gemini'
-                auth_links(root/'.gemini',original,('oauth_creds.json','google_accounts.json'))
-                isolation = {
-                    'security':{'auth':{'selectedType':'oauth-personal'}},
-                    'tools':{'core':[]},'admin':{'mcp':{'enabled':False}},
-                    'hooksConfig':{'enabled':False},'skills':{'enabled':False},
-                    'experimental':{'autoMemory':False},'telemetry':{'enabled':False},
-                    'context':{'fileName':'SCOUT_NO_CONTEXT.md','includeDirectories':[],
-                               'loadMemoryFromIncludeDirectories':False},
-                    'general':{'enableAutoUpdate':False,'enableAutoUpdateNotification':False}}
-                (root/'settings.json').write_text(json.dumps(isolation))
-                (root/'system.md').write_text(SYSTEM)
-                env.update(GEMINI_CLI_HOME=directory,
-                           GEMINI_CLI_SYSTEM_SETTINGS_PATH=str(root/'settings.json'),
-                           GEMINI_CLI_SYSTEM_DEFAULTS_PATH=str(root/'settings.json'),
-                           GEMINI_SYSTEM_MD=str(root/'system.md'), DO_NOT_TRACK='1')
-                argv += ['--extensions','none']
+                # agy's home cannot be relocated, so isolation is per session: deny beats every other rule,
+                # headless soft-denies anything needing approval, and the terminal is sandboxed in an empty cwd.
+                deny = [f'{action}(*)' for action in ('command','read_file','write_file','read_url','execute_url','download_url','mcp')]
+                argv += ['--sandbox','--disable-slash-commands','--settings',
+                         json.dumps({'permissions':{'allow':[],'deny':deny},'toolPermission':'strict','agentMode':'plan'})]
             if not interactive:
-                argv += ['--prompt',SYSTEM,'--output-format','json']
+                # -p ignores stdin; without -p, text input mode reads all of stdin as one prompt (verified live).
+                argv += ['--input-format','text','--output-format','json']
         yield Session(argv,cwd,env,output)
 
 
@@ -199,7 +188,9 @@ def execute(argv, prompt, cwd, timeout, env=None):
             reason='filesystem or process sandbox blocked CLI startup'
         elif any(marker in diagnostic for marker in ('enotfound','econnrefused','network','getaddrinfo')):
             reason='network connection failed'
-        elif process.returncode==41 or any(marker in diagnostic for marker in ('oauth','authentication','unauthorized','login')):
+        elif 'not eligible' in diagnostic:
+            reason='Google account not yet verified for Antigravity; open agy in a terminal once and follow its sign-in link'
+        elif any(marker in diagnostic for marker in ('oauth','authentication','unauthorized','login')):
             reason='subscription authentication failed; log in with the CLI in your terminal'
         else:
             reason='test subscription login and network in a terminal'
@@ -208,11 +199,11 @@ def execute(argv, prompt, cwd, timeout, env=None):
 
 
 def run(name,prompt,settings,log=print):
-    if name == 'agy':
-        raise RuntimeError('agy is unavailable: this CLI has no verified tool-free summarizer mode')
     selected = config.run_settings(settings,name,settings.get('selected_model'))['selected_model']
     with session(name,selected) as launch:
-        log(f'$ {name} headless | model: {selected or "CLI default"} | isolated: hooks, skills, memory and MCP off')
+        log(f'$ {name} headless | model: {selected or "CLI default"} | isolated: '+('every tool denied, terminal sandboxed' if name=='agy' else 'hooks, skills, memory and MCP off'))
+        if name == 'agy':
+            prompt = SYSTEM + '\n\n' + prompt  # agy has no system-prompt flag
         stdout = execute(launch.argv,prompt,launch.cwd,settings.get('engine_timeout',180),launch.env)
         if name == 'codex':
             if not launch.output.is_file():
@@ -223,7 +214,7 @@ def run(name,prompt,settings,log=print):
         except json.JSONDecodeError:
             raise RuntimeError(f'{name} returned invalid JSON') from None
         key = 'result' if name == 'claude' else 'response'
-        if data.get('is_error') or data.get('error') or not isinstance(data.get(key),str):
+        if data.get('is_error') or data.get('error') or data.get('status','SUCCESS')!='SUCCESS' or not isinstance(data.get(key),str):
             raise RuntimeError(f'{name} returned an error or no result')
         return data[key], data.get('usage',data.get('stats',{}))
 

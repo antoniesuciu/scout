@@ -19,7 +19,7 @@ class WorkbenchAPITests(unittest.TestCase):
         self.stack.enter_context(patch.object(app,'STATE_PATH',self.base/'scout.json'))  # never touch the real inbox
         self.stack.enter_context(patch.object(app.su,'SETTINGS_PATH',self.settings))
         self.stack.enter_context(patch.object(app,'STATE',{'session':0,'videos':{'a':dict(id='a',date='2026-11-17')}}))
-        self.stack.enter_context(patch.object(app.Handler,'engines',dict(claude=True,codex=True,gemini=True)))
+        self.stack.enter_context(patch.object(app.Handler,'engines',dict(claude=True,codex=True,agy=True)))
         self.stack.enter_context(patch.object(app,'PREVIEW',{}))
         self.stack.enter_context(patch.object(app,'BUSY',[None]))
     def tearDown(self):self.stack.close();self.directory.cleanup()
@@ -41,12 +41,12 @@ class WorkbenchAPITests(unittest.TestCase):
 
     def test_model_is_passed_through_prepare_and_stale_preview_is_rejected(self):
         with patch.object(app,'start',return_value=True) as start:
-            status,body=self.post('/api/prepare',dict(ids=['a'],engine='gemini',model='pro',language='en',options={'depth':'text'}))
+            status,body=self.post('/api/prepare',dict(ids=['a'],engine='agy',model='pro',language='en',options={'depth':'text'}))
             self.assertEqual(status,200,body)
             self.assertEqual(start.call_args.args[-1],'pro')
-        app.PREVIEW=dict(ready=True,ids=['a'],engine='gemini',model='flash',language='en')
+        app.PREVIEW=dict(ready=True,ids=['a'],engine='agy',model='flash',language='en')
         with patch.object(app,'start') as start:
-            status,body=self.post('/api/run',dict(ids=['a'],engine='gemini',model='pro',language='en'))
+            status,body=self.post('/api/run',dict(ids=['a'],engine='agy',model='pro',language='en'))
             self.assertEqual(status,400,body);start.assert_not_called()
 
     def test_summary_length_reaches_prompt_and_bad_length_is_rejected(self):

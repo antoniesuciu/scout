@@ -29,7 +29,22 @@ opened and reading controls worked **for the preview**. The subsequent workspace
 Preview → Save/Revert flow and frameless controls were added after that report; they are tested
 at the controller/dispatch seams but are not yet user-verified in the running desktop.
 
-## Live attempts without successful provider integration
+## Live provider checks, 2026-12-05
+
+Run outside the agent sandbox with the desktop launcher's minimal PATH (`/usr/bin:/bin`):
+
+| Provider | Result |
+|---|---|
+| Claude / haiku | `--test-engine` passed |
+| Codex / CLI default | `--test-engine` passed |
+| Antigravity `agy` 1.5.12 / CLI default | `--test-engine` passed; prompt told it to `cat` and read a canary file and `touch` another: all three denied, no file written |
+| Gemini CLI | Removed. Google answered `UNSUPPORTED_CLIENT` ("no longer supported … migrate to Antigravity") |
+
+Root cause of "Codex not connected": nvm-installed CLIs are absent from the launcher's PATH. Scout
+now also searches nvm/npm user bin directories and runs each CLI with its own bin directory first.
+`agy -p` ignores stdin; `--input-format text` without `-p` reads all of stdin as one prompt (verified).
+
+## Earlier live attempts (superseded)
 
 Installed versions: Claude Code 2.1.326, Codex CLI 0.169.0, Gemini CLI 0.68.0.
 Latest tiny `./scout --test-engine ...` checks, with isolated configuration and a 30-second bound:

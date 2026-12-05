@@ -14,7 +14,7 @@ let shownIds = [], renaming = null, activeJob = null, stopLoader = null, shownNo
 const seenRows = new Set();
 const picked = new Set();
 let searchFiles = new Set(), searchKeys = new Set(), searchTimer;
-const MODEL_SUGGESTIONS={claude:['haiku','sonnet','opus'],codex:[],gemini:['auto','flash','pro','flash-lite']};
+const MODEL_SUGGESTIONS={claude:['haiku','sonnet','opus'],codex:[],agy:[]};
 const remember=()=>{try{localStorage.setItem('scout-ui',JSON.stringify(ui));}catch(error){}};
 const modelForRun=()=>ui.models[ui.engine]??S.engine_models?.[ui.engine]??'';
 const files=new FileLibrary({$,esc,changed:()=>render(),notify:message=>{note=message;render();}});
@@ -122,7 +122,7 @@ function render() {
   const app = $('app');
   for (const k of ['theme', 'font', 'size', 'density']) { app.dataset[k] = ui[k]; document.documentElement.dataset[k] = ui[k]; }
   if (!ui.lang) ui.lang = S.language;
-  if (S.engines[ui.engine] === false) ui.engine = Object.keys(S.engines).find(key=>S.engines[key])||'claude';
+  if (Object.keys(S.engines).length && !S.engines[ui.engine]) ui.engine = Object.keys(S.engines).find(key=>S.engines[key])||'claude';
   if (ui.depth === 'frames') ui.depth = 'ocr';
 
   $('sub').textContent = `${S.videos.length} video${S.videos.length===1?'':'s'}`;
@@ -145,7 +145,7 @@ function render() {
   shownNote=note;
   segs($('filters'), 'filter', [['all', 'All'], ['yt', 'YouTube'], ['reels', 'Reels'], ['saved', 'Reels, saved']], {saved: 'Saved-post fetching is deferred'});
   const missing = (n) => (S.engines[n] === false ? `${n} is not installed` : '');
-  segs($('engines'), 'engine', [['claude', 'Claude', 1], ['codex', 'Codex', 1], ['gemini', 'Gemini', 1]], { claude: missing('claude'), codex: missing('codex'), gemini: missing('gemini') });
+  segs($('engines'), 'engine', [['claude', 'Claude', 1], ['codex', 'Codex', 1], ['agy', 'Antigravity', 1]], { claude: missing('claude'), codex: missing('codex'), agy: missing('agy') });
   if(document.activeElement!==$('model'))$('model').value=modelForRun();
   $('model-choices').innerHTML=(S.model_choices?.[ui.engine]||MODEL_SUGGESTIONS[ui.engine]||[]).map(model=>`<option value="${esc(model)}"></option>`).join('');
   segs($('run-modes'),'runMode',[['headless','Summarize in background'],['terminal','Open AI in a terminal']]);

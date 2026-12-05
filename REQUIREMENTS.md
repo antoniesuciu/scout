@@ -15,7 +15,7 @@ sources for new videos, lets me tick the ones I want, and summarizes only those.
   saved posts only. No Instagram feed.
 - **Sessions:** "New session" fetches what is new. I tick the videos I want.
 - **Summarizer only:** the model does nothing but summarize. It runs through headless terminal
-  CLIs on my existing subscriptions: `claude`, `codex` and `gemini`, with a model selected per run. No API key.
+  CLIs on my existing subscriptions: `claude`, `codex` and `agy` (Antigravity), with a model selected per run. No API key.
 - **Input depth, per run:** transcript only, or transcript plus frames. Frames are chosen one of
   three ways: every few seconds, where the transcript points to something visual, or at
   timestamps I give.
@@ -155,8 +155,8 @@ the content above is the durable copy.
 - Python backend and original HTML/CSS/JS design, shared by browser and optional Ubuntu GTK/WebKit
   desktop mode. At the user's request, the native window is frameless with in-app controls. macOS/
   Windows are possible future targets, not supported builds; compare `docs/DESKTOP.md`.
-- Providers: Claude, Codex, Gemini, with exact model/alias per run and saved defaults per provider.
-  This supersedes the earlier agy choice; no agy adapter is offered in the UI.
+- Providers: Claude, Codex, Antigravity (`agy`), with exact model/alias per run and saved defaults per provider.
+  2026-12-05: Gemini CLI removed (Google retired its personal login); agy added with every tool action denied.
 - Every **headless summarization** uses auth-only disposable configuration: no user hooks,
   Claude-Mem capture, coding skills, inherited project instructions or MCP. New session is
   model-free discovery and resets the UI to headless. Interactive terminals are a separate
@@ -190,7 +190,7 @@ the content above is the durable copy.
 | Area | Implemented | Evidence / remaining gate |
 |---|---|---|
 | Settings/models | Validated in-app settings, saved per-provider models, preview/Save/Revert | Persistence/controller/API tests pass; user confirmed earlier native preview only; latest Save flow needs desktop confirmation |
-| Summary sessions | Explicit Claude/Codex/Gemini model; auth-only isolated homes; hooks/skills/memory off | Isolation tests and real-subprocess stand-in workflows pass; live Claude timeout, Codex exit 1, Gemini auth exit 41 |
+| Summary sessions | Explicit Claude/Codex/agy model; Claude/Codex auth-only isolated homes; agy deny-all tool rules | Isolation tests and real-subprocess stand-in workflows pass; live isolated summary passed for all three on 2026-12-05; agy tool-denial canary passed |
 | Native app | GTK/WebKit, frameless window, drag/resize/min/max/close, native file actions | User confirmed initial window opened; current controls/dialogs not visually verified by agent |
 | Library | Browse files independent of inbox; safe Markdown/raw; import and editable notes | File/API/UI/escaping tests pass; native picker/editor behavior still needs user verification |
 | Timestamps/discovery | Cue timestamps, rolling-caption cleanup, known entries filtered before cap | VTT/discovery fixtures pass |
@@ -205,8 +205,8 @@ under this sandbox. User-reported evidence is recorded separately in `docs/VALID
 
 ## 8. Remaining acceptance gates
 
-1. Successful isolated Claude/Codex/Gemini summary from the user's normal environment using
-   `./scout --test-engine ...`; sandbox attempts did not establish real provider connectivity.
+1. Done 2026-12-05: isolated Claude/Codex/agy summaries passed via `./scout --test-engine ...`
+   under the desktop launcher's PATH.
 2. Restart the latest native build; verify Save/Revert changes actual library/reader text and
    persists, then check frameless drag/resize/buttons, file import/download and external editor.
 3. Install optional local tools/model and verify a real public captioned Reel, local STT fallback,
