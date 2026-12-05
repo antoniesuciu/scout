@@ -14,6 +14,7 @@ class LibraryTests(unittest.TestCase):
         library.write(self.base,'notes/My note.md','# Hello\n\nA robotics note')
         documents=library.listing(self.base)
         self.assertEqual(documents[0]['key'],'notes/My note.md')
+        self.assertEqual(documents[0]['title'],'Hello')
         self.assertTrue(library.read(self.base,documents[0]['key'])['markdown'])
         library.write(self.base,'notes/My note.md','# Revised')
         self.assertEqual(library.read(self.base,documents[0]['key'])['text'],'# Revised')

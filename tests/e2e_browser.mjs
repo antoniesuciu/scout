@@ -173,6 +173,13 @@ await step('new note: inline name field, then the editor opens', async () => {
   assert.equal(await js(`return $('note-editor').value`), '# Ideas\n\n');
   await js(`document.querySelector('#views [data-v="inbox"]').click()`);
 });
+await step('narrow window: opening a video scrolls its reader into view', async () => {
+  await send('Emulation.setDeviceMetricsOverride', {width: 900, height: 700, deviceScaleFactor: 1, mobile: false});
+  await js(`scrollTo(0,0);document.querySelector('[data-open="bbbbbbbbbbb"]').click()`);
+  await until(`openId==='bbbbbbbbbbb'&&$('reader').getBoundingClientRect().top<innerHeight/2`, 'reader visible after click');
+  await send('Emulation.clearDeviceMetricsOverride');
+  await js(`scrollTo(0,0)`);
+});
 await step('theme switch recolours the app and the brand mark', async () => {
   await js(`$('gear').click()`);
   await until(`!$('pop').hidden&&document.querySelector('#g-theme [data-v="paper"]')`, 'settings open');

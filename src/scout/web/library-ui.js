@@ -42,8 +42,8 @@ globalThis.FileLibrary = class {
     finally{this.loading=false;this.changed();}
   }
   list(query,kind,matched){
-    return this.files.filter(file=>(kind==='all'||file.kind===kind)&&(!query||file.name.toLowerCase().includes(query)||matched.has(file.key)))
-      .map(file=>`<div class="row" aria-current="${this.document?.key===file.key}"><button class="open" data-doc="${this.esc(file.key)}"><b>${this.esc(file.name)}</b><span>${this.esc(file.kind)} | ${(file.bytes/1024).toFixed(1)} KB | ${this.esc(file.modified)}</span></button></div>`).join('') || `<div class="empty-list">${this.loading?'Loading your files…':query?'No files match this search.':'No files here yet. Import a Markdown file or create a note.'}</div>`;
+    return this.files.filter(file=>(kind==='all'||file.kind===kind)&&(!query||(file.title||file.name).toLowerCase().includes(query)||file.name.toLowerCase().includes(query)||matched.has(file.key)))
+      .map(file=>`<div class="row" aria-current="${this.document?.key===file.key}"><button class="open" data-doc="${this.esc(file.key)}" title="${this.esc(file.name)}"><b>${this.esc(file.title||file.name)}</b><span>${file.kind==='summaries'?this.esc(file.name.split('_').slice(0,2).join(' | ').replace(/-/g,' ')):this.esc(file.kind)} | ${(file.bytes/1024).toFixed(1)} KB</span></button></div>`).join('') || `<div class="empty-list">${this.loading?'Loading your files…':query?'No files match this search.':'No files here yet. Import a Markdown file or create a note.'}</div>`;
   }
   reader(mode){
     if(this.editing && this.$('note-editor'))return null;

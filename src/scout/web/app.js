@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // look-and-feel choices are per browser; everything else lives on the server
-const ui = { theme: 'ink', font: 'sans', size: 'm', density: 'comfortable', lang: null, engine: 'claude', depth: 'auto', length: 'standard', creator: '', filter: 'all', view:'inbox', libraryKind:'all', fileView:'rendered', runMode:'headless', profile:'isolated', models:{} };
+const ui = { theme: 'ink', font: 'sans', size: 'm', density: 'comfortable', lang: null, engine: 'claude', depth: 'auto', length: 'standard', creator: '', filter: 'all', view:'inbox', libraryKind:'summaries', fileView:'rendered', runMode:'headless', profile:'isolated', models:{} };
 try { Object.assign(ui, JSON.parse(localStorage.getItem('scout-ui') || '{}')); } catch (e) {}
 
 // A new app window never inherits an interactive/configured execution choice.
@@ -136,7 +136,7 @@ function render() {
   renderSettings();
 
   segs($('views'),'view',[['inbox','Inbox'],['library','Library']]);
-  segs($('library-filters'),'libraryKind',[['all','All'],['summaries','Summaries'],['transcripts','Transcripts'],['notes','Notes']]);
+  segs($('library-filters'),'libraryKind',[['summaries','Summaries'],['transcripts','Transcripts'],['notes','Notes'],['all','All']]);
   const libraryOpen=ui.view==='library';
   $('inbox-title').textContent=libraryOpen?'Files':'Inbox';
   $('library-toolbar').hidden=!libraryOpen;$('video-toolbar').hidden=libraryOpen;$('video-controls').hidden=libraryOpen;
@@ -287,11 +287,13 @@ function renderReader() {
     </div>`,v.id+v.status);
 }
 
+// Narrow windows stack the reader under the list: bring it into view, or a click looks like it did nothing.
+const showReader=()=>{const r=$('reader').getBoundingClientRect();if(r.top>innerHeight*0.6||r.bottom<0)$('reader').scrollIntoView({block:'start',behavior:Motion.reduced()?'auto':'smooth'});};
 $('list').addEventListener('click', (e) => {
-  const doc=e.target.closest('[data-doc]');if(doc){files.select(doc.dataset.doc);return;}
+  const doc=e.target.closest('[data-doc]');if(doc){files.select(doc.dataset.doc).then(showReader);return;}
   const gone=e.target.closest('[data-remove]');if(gone){removeVideos([gone.dataset.remove]);return;}
   const b = e.target.closest('[data-open]');
-  if (b) { openId = b.dataset.open; render(); }
+  if (b) { openId = b.dataset.open; render(); showReader(); }
 });
 $('list').addEventListener('change', (e) => {
   const id = e.target.dataset.pick;

@@ -34,7 +34,12 @@ def listing(base):
             except ValueError:
                 continue
             info = path.stat()
-            result.append(dict(key=key, name=path.name, kind=folder, bytes=info.st_size,
+            title = ''
+            if path.suffix.lower() == '.md':
+                with path.open(encoding='utf-8', errors='replace') as handle:
+                    first = handle.readline(400).strip()
+                title = first[2:].strip() if first.startswith('# ') else ''
+            result.append(dict(key=key, name=path.name, title=title, kind=folder, bytes=info.st_size,
                                modified=datetime.fromtimestamp(info.st_mtime).isoformat(timespec='seconds')))
     return sorted(result, key=lambda item: item['modified'], reverse=True)
 
