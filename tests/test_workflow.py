@@ -100,16 +100,26 @@ class WorkflowTests(unittest.TestCase):
         scout.prepare_job(['a'], 'claude', 'Romanian')
         self.assertEqual(scout.PREVIEW['model_calls'], 1)
 
-    def test_word_guard_and_settings_change_block_model(self):
+    def test_word_guard_blocks_model(self):
         self.settings['warn_words'] = 1
         with self.assertRaisesRegex(RuntimeError, 'no model called'):
             scout.prepare_job(['a'], 'claude', 'en')
         self.assertFalse(scout.PREVIEW.get('ready'))
-        self.settings['warn_words'] = 10000
-        scout.prepare_job(['a'], 'claude', 'en')
-        self.settings['model'] = 'sonnet'
-        with self.assertRaisesRegex(RuntimeError, 'Settings changed'):
-            scout.summarize_job(['a'], 'claude', 'en')
+
+    def test_model_or_effort_change_after_prepare_reuses_transcripts(self):
+        scout.prepare_job(['a'], 'claude', 'en', {'depth': 'text', 'effort': 'low'}, 'haiku')
+        scout.summarize_job(['a'], 'claude', 'en', 'haiku', 'low')  # now cached
+        seen, answer = [], scout.ENGINES['claude']
+        with patch.dict(scout.ENGINES, claude=lambda p, s: (seen.append((s['selected_model'], s['effort'])) or answer(p, s))):
+            scout.prepare_job(['a'], 'claude', 'en', {'depth': 'text', 'effort': 'low'}, 'haiku')
+            downloads = scout.su.load_transcripts.call_count
+            scout.summarize_job(['a'], 'claude', 'en', 'sonnet', 'medium')  # changed after Prepare: no new Prepare
+            self.assertEqual(scout.su.load_transcripts.call_count, downloads)
+            self.assertEqual(seen, [('sonnet', 'medium')])
+            self.assertEqual(scout.STATE['videos']['a']['model'], 'sonnet')
+            scout.prepare_job(['a'], 'claude', 'en', {'depth': 'text', 'effort': 'low'}, 'haiku')
+            scout.summarize_job(['a'], 'claude', 'en', 'haiku', 'low')  # back to the cached choice
+            self.assertEqual(len(seen), 1)
 
     def test_engine_failure_marks_videos_failed(self):
         scout.prepare_job(['a'], 'claude', 'en')
@@ -117,6 +127,25 @@ class WorkflowTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'offline'):
                 scout.summarize_job(['a'], 'claude', 'en')
         self.assertEqual(scout.STATE['videos']['a']['status'], 'failed')
+
+    def test_summary_keeps_the_prepared_batch_ready(self):
+        scout.prepare_job(['a'], 'claude', 'en')
+        downloads = scout.su.load_transcripts.call_count
+        answer = scout.ENGINES['claude']
+        with patch.dict(scout.ENGINES, claude=lambda *args: (_ for _ in ()).throw(RuntimeError('offline'))):
+            with self.assertRaisesRegex(RuntimeError, 'offline'):
+                scout.summarize_job(['a'], 'claude', 'en')
+        self.assertTrue(scout.PREVIEW['ready'])  # a failed run can be retried without a new Prepare
+        scout.summarize_job(['a'], 'claude', 'en')
+        self.assertEqual(scout.STATE['videos']['a']['status'], 'summarized')
+        self.assertEqual((scout.PREVIEW['ready'], scout.PREVIEW['cached'], scout.PREVIEW['model_calls']), (True, 1, 0))
+        with patch.dict(scout.ENGINES, claude=lambda *a: self.fail('Cache hit called model')):
+            scout.summarize_job(['a'], 'claude', 'en')  # again, straight away
+        seen = []
+        with patch.dict(scout.ENGINES, claude=lambda p, s: (seen.append(s['selected_model']) or answer(p, s))):
+            scout.summarize_job(['a'], 'claude', 'en', 'sonnet')  # another model, same transcripts
+        self.assertEqual(seen, ['sonnet'])
+        self.assertEqual(scout.su.load_transcripts.call_count, downloads)
 
     def test_missing_ocr_tool_fails_video_without_model_call(self):
         with patch.object(media, 'on_screen', side_effect=RuntimeError('ffmpeg missing')):

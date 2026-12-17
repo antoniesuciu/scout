@@ -39,15 +39,19 @@ class WorkbenchAPITests(unittest.TestCase):
         self.assertEqual(result['ui']['font'],'serif');self.assertEqual(result['ui']['size'],'l')
         self.assertEqual(config.load(self.settings)['engine_models']['codex'],'custom-heavy')
 
-    def test_model_is_passed_through_prepare_and_stale_preview_is_rejected(self):
+    def test_model_is_passed_through_and_a_new_model_reuses_the_preview(self):
         with patch.object(app,'start',return_value=True) as start:
             status,body=self.post('/api/prepare',dict(ids=['a'],engine='agy',model='pro',language='en',options={'depth':'text'}))
             self.assertEqual(status,200,body)
             self.assertEqual(start.call_args.args[-1],'pro')
         app.PREVIEW=dict(ready=True,ids=['a'],engine='agy',model='flash',language='en')
-        with patch.object(app,'start') as start:
-            status,body=self.post('/api/run',dict(ids=['a'],engine='agy',model='pro',language='en'))
-            self.assertEqual(status,400,body);start.assert_not_called()
+        with patch.object(app,'start',return_value=True) as start:
+            status,body=self.post('/api/run',dict(ids=['a'],engine='agy',model='pro',effort='medium',language='en'))
+            self.assertEqual(status,200,body);self.assertEqual(start.call_args.args[-2:],('pro','medium'))
+        for stale in (dict(engine='claude'),dict(language='Romanian'),dict(ids=['b']),dict(effort='max')):
+            with patch.object(app,'start') as start:
+                status,body=self.post('/api/run',{**dict(ids=['a'],engine='agy',model='pro',language='en'),**stale})
+                self.assertEqual(status,400,body);start.assert_not_called()
 
     def test_summary_length_reaches_prompt_and_bad_length_is_rejected(self):
         video=[dict(id='a',channel='c',title='t',date='2026-11-17',transcript='x')]

@@ -12,6 +12,7 @@ the per-video summary format, the three CLI engines and the local web server.
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -277,6 +278,12 @@ def cache_key(video, engine, language, s, options):
     return hashlib.sha256(json.dumps(material, sort_keys=True).encode()).hexdigest()
 
 
+def look_up_cache(v, engine, language, s, options):
+    v["cache_key"] = cache_key(v, engine, language, s, options)
+    cached = su.read_json(CACHE / (v["cache_key"] + ".json"), None)
+    v["cached"] = cached if isinstance(cached, dict) and parse_summaries(json.dumps({v["id"]: cached}), [v["id"]]) else None
+
+
 def prepare_job(ids, engine, language, options=None, model=None):
     """Network/local compute only. Never invokes an engine."""
     global PREVIEW, PREPARED
@@ -317,10 +324,7 @@ def prepare_job(ids, engine, language, options=None, model=None):
                 update(v["id"], status="failed")
                 log(f"  media preparation failed for {v['title']}: {error}")
                 continue
-        v["cache_key"] = cache_key(v, engine, language, s, options)
-        cache_file = CACHE / (v["cache_key"] + ".json")
-        cached = su.read_json(cache_file, None)
-        v["cached"] = cached if isinstance(cached, dict) and parse_summaries(json.dumps({v["id"]: cached}), [v["id"]]) else None
+        look_up_cache(v, engine, language, s, options)
         prepared.append(v)
     done = prepared
     uncached = [v for v in done if not v["cached"]]
@@ -336,21 +340,20 @@ def prepare_job(ids, engine, language, options=None, model=None):
     log(f"  ready: {words:,} words, {len(done)-len(uncached)} cached, {int(bool(uncached))} model call")
 
 
-def summarize_job(ids, engine, language, model=None):
+def summarize_job(ids, engine, language, model=None, effort=None):
+    """Model and effort may change after Prepare: the transcripts stay, only the cache lookup is redone.
+    The prepared batch stays ready afterwards, so a retry or another model needs no new Prepare."""
     global PREVIEW
     if not PREVIEW.get("ready") or (ids, engine, language) != (PREVIEW["ids"], PREVIEW["engine"], PREVIEW["language"]):
         raise RuntimeError("Preview the selected input first")
-    selected_model = config.run_settings(settings(), engine, model)["selected_model"]
-    if selected_model != PREVIEW["model"]:
-        raise RuntimeError("Settings changed (selected model). Preview the selected input again.")
+    options = PREVIEW["options"] if effort is None else {**PREVIEW["options"], "effort": effort}
     done = list(PREPARED)
-    PREVIEW = {**PREVIEW, "ready": False}
-    s = {**config.run_settings({**settings(), "language": language}, engine, selected_model),
-         "effort": PREVIEW["options"].get("effort", "")}
-    if any(v["cache_key"] != cache_key(v, engine, language, s, PREVIEW["options"]) for v in done):
-        raise RuntimeError("Settings changed. Preview again before running.")
+    s ={**config.run_settings({**settings(), "language": language}, engine, model), "effort": options.get("effort", "")}
+    selected_model = s["selected_model"]
+    for v in done:
+        look_up_cache(v, engine, language, s, options)
     uncached = [v for v in done if not v["cached"]]
-    prompt = build_prompt(uncached, language, PREVIEW["options"].get("length", "standard")) if uncached else ""
+    prompt = build_prompt(uncached, language, options.get("length", "standard")) if uncached else ""
     if len(prompt.split()) > s["warn_words"]:
         raise RuntimeError("Input exceeds the current word limit. Preview a smaller selection; no model called.")
     try:
@@ -380,6 +383,11 @@ def summarize_job(ids, engine, language, model=None):
                ocr=v.get("ocr", []), ocr_mode=v["ocr_mode"], cached=bool(v["cached"]), usage=usage,
                summarized=datetime.now().isoformat(timespec="seconds"))
         ok.append(v)
+    # The written summaries are now cached for this model and effort; the preview counts say so.
+    left = [v for v in done if v not in ok]
+    prompt = build_prompt(left, language, options.get("length", "standard")) if left else ""
+    PREVIEW = {**PREVIEW, "cached": len(ok), "model_calls": int(bool(left)),
+               "words": len(prompt.split()), "characters": len(prompt)}
     log(f"  {len(ok)} of {len(done)} summaries written; usage {json.dumps(usage)}")
 
 
@@ -530,10 +538,12 @@ class Handler(BaseHTTPRequestHandler):
                             error = "Invalid input mode."
                         else:
                             ok = start("prepare", prepare_job, chosen, engine, language, options, model)
-                    elif not PREVIEW.get("ready") or (chosen, engine, language, model) != (PREVIEW["ids"], PREVIEW["engine"], PREVIEW["language"], PREVIEW["model"]):
+                    elif not PREVIEW.get("ready") or (chosen, engine, language) != (PREVIEW["ids"], PREVIEW["engine"], PREVIEW["language"]):
                         error = "Preview the selected input first."
+                    elif body.get("effort", "") not in ("",) + engines.EFFORTS:
+                        error = "Invalid effort."
                     else:
-                        ok = start("summarize", summarize_job, chosen, engine, language, model)
+                        ok = start("summarize", summarize_job, chosen, engine, language, model, body.get("effort"))
         elif self.path == "/api/settings":
             try:
                 with LOCK:
@@ -654,6 +664,10 @@ def main():
     finally:
         stop_jobs()
         server.server_close()
+    if args.desktop:
+        # GTK/WebKit free their objects after Python has finalized and segfault (every close did); state is saved by now.
+        sys.stdout.flush();sys.stderr.flush()
+        os._exit(0)
 
 
 if __name__ == "__main__":

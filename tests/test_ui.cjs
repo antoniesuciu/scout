@@ -42,13 +42,13 @@ assert.equal(element('font-preview').dataset.size,'l');
 vm.runInContext(`$('revert-appearance').onclick();`,context);
 assert.equal(element('font-preview').dataset.font,'sans');
 assert.equal(element('save-appearance').disabled,true);
-vm.runInContext(`ui.models.claude='heavy-model';render();`,context);
-assert.equal(element('run').disabled,true);
 vm.runInContext(`S.preview={...S.preview,ready:true,model:modelForRun(),language:ui.lang,options:inputOptions()};render();`,context);
 assert.equal(element('run').disabled,false);
-assert.equal(vm.runInContext(`inputOptions().effort`,context),'low');
-vm.runInContext(`ui.effort='medium';render();`,context);
-assert.equal(element('run').disabled,true,'changing effort must require a new preview');
+vm.runInContext(`ui.models.claude='heavy-model';ui.effort='medium';render();`,context);
+assert.equal(element('run').disabled,false,'model and effort can change after Prepare');
+vm.runInContext(`ui.length='deep';render();`,context);
+assert.equal(element('run').disabled,true,'summary length still needs a new Prepare');
+vm.runInContext(`ui.length='standard';render();`,context);
 vm.runInContext(`ui.view='library';files.document={key:'notes/a.md',text:'# Rendered note',markdown:true};render();`,context);
 assert.match(element('reader').innerHTML,/<h1>Rendered note<\/h1>/);
 vm.runInContext(`ui.fileView='raw';render();`,context);
@@ -66,4 +66,4 @@ for(const filename of ['app.js','library-ui.js','settings-ui.js']){
     assert.ok(markup.includes(`id="${match[1]}"`),`Missing actual HTML element: ${match[1]}`);
   }
 }
-console.log('Workbench checks passed: font/size controls, model invalidation, Markdown/raw library, terminal context and actual element IDs.');
+console.log('Workbench checks passed: font/size controls, model/effort keep the preview, Markdown/raw library, terminal context and actual element IDs.');

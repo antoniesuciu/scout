@@ -66,7 +66,10 @@ Log in to each CLI in your terminal first. Scout never performs a subscription l
    survive restarts. Choose a **Summary length** and **What the AI reads**.
 5. **Prepare (free), then Summarize.** Prepare downloads transcripts and shows word counts, cache
    hits and how many model calls the run will make. Identical inputs reuse cached summaries. If part
-   of a batch fails, only the failed videos need another model call.
+   of a batch fails, only the failed videos need another model call. Changing the model or effort
+   after Prepare keeps the prepared transcripts, and so does summarizing: retry or rerun with another
+   model straight away. Changing the videos, engine, language, length or what the AI reads needs a new
+   Prepare.
 
 <p align="center">
   <img src="docs/screenshots/library.png" alt="Scout library showing a rendered Markdown note" width="900">
@@ -96,7 +99,8 @@ safe links. It escapes raw HTML, never loads remote images and is not a full Com
 Desktop mode targets **Ubuntu with GTK3/WebKit2**. The window is frameless with built-in
 minimize/maximize/close buttons. Drag it by the Scout logo and resize it from the lower-right corner.
 Import and download use native file dialogs. Ctrl+R/F5 reloads and Ctrl+W closes the window. After
-changing the backend or window code, restart any running Scout process.
+changing the backend or window code, restart any running Scout process. If the window gets slow,
+`journalctl --user -b | grep 'desktop: '` shows whether the window or the page was stalled, and for how long.
 macOS and Windows desktop modes are not implemented. See [desktop options](docs/DESKTOP.md).
 
 ## 🔒 Headless isolation

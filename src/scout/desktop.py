@@ -85,7 +85,10 @@ def build(application,url,busy,on_close,Gtk,WebKit2,Gio,GLib,Gdk):
     def message(manager,result):
         try:
             payload=json.loads(result.get_js_value().to_string())
-            if isinstance(payload,dict):
+            if isinstance(payload,dict) and payload.get('action')=='stall':
+                if type(payload.get('ms')) in (int,float) and 0<payload['ms']<3600000:
+                    print(f"desktop: page main thread stalled {payload['ms']:.0f} ms",flush=True)
+            elif isinstance(payload,dict):
                 window_action(window,payload.get('action'),payload,Gtk,Gdk)
         except (ValueError,TypeError):
             pass
@@ -128,6 +131,14 @@ def build(application,url,busy,on_close,Gtk,WebKit2,Gio,GLib,Gdk):
         if event.state&Gdk.ModifierType.CONTROL_MASK and event.keyval==Gdk.KEY_w:
             window.close();return True
         return False
+    # Slowness logger: a late tick means the GTK main thread (input, painting) was blocked; seen in journalctl.
+    last=[GLib.get_monotonic_time()]
+    def heartbeat():
+        now=GLib.get_monotonic_time();late=(now-last[0])/1000-250;last[0]=now
+        if late>750:
+            print(f'desktop: window main thread stalled {late:.0f} ms',flush=True)
+        return True
+    GLib.timeout_add(250,heartbeat)
     window.connect('key-press-event',keypress)
     view.connect('decide-policy',decide_policy)
     view.get_context().connect('download-started',download_started)

@@ -11,5 +11,9 @@
   const brand=document.querySelector('.brand');brand.classList.add('native-drag');
   brand.addEventListener('pointerdown',event=>{if(event.button===0){event.preventDefault();send('drag',event);}});
   brand.addEventListener('dblclick',()=>send('maximize'));
+  // Slowness logger: a late timer means the page's main thread was blocked; the native side logs it.
+  let last=performance.now();
+  setInterval(()=>{const now=performance.now(),late=now-last-250;last=now;if(late>750&&!document.hidden)bridge.postMessage(JSON.stringify({action:'stall',ms:Math.round(late)}));},250);
+  document.addEventListener('visibilitychange',()=>{last=performance.now();});  // hidden windows throttle timers
   document.getElementById('desktop-resize').addEventListener('pointerdown',event=>{if(event.button===0){event.preventDefault();send('resize',event);}});
 })();

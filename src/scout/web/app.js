@@ -229,7 +229,7 @@ function render() {
   const preview = S.preview || {};
   const ids = todo().map((v) => v.id);
   const ready = preview.ready && JSON.stringify(ids) === JSON.stringify(preview.ids) &&
-    preview.engine === ui.engine && preview.model===modelForRun() && preview.language === ui.lang && JSON.stringify(preview.options) === JSON.stringify(options);
+    preview.engine === ui.engine && preview.language === ui.lang && JSON.stringify({...preview.options,effort:ui.effort}) === JSON.stringify(options);  // model and effort can change after Prepare
   $('frame-options').hidden = terminal || (ui.depth !== 'ocr' && !(ui.depth === 'auto' && todo().some(v => v.platform === 'reels')));
   $('frame-times').hidden = framePick.value !== 'manual';
   $('prepare').disabled = !!S.busy || !n || !S.engines[ui.engine];
@@ -449,7 +449,7 @@ $('run').onclick = () => {
   if(ui.runMode==='terminal'){post('/api/terminal',{engine:ui.engine,model:modelForRun(),effort:ui.effort,profile:ui.profile});return;}
   const ids = todo().map((v) => v.id);
   if (!ids.length) return;
-  post('/api/run', { ids, engine: ui.engine, model:modelForRun(), language: ui.lang });
+  post('/api/run', { ids, engine: ui.engine, model:modelForRun(), effort:ui.effort, language: ui.lang });
 };
 const toggle = (show) => { show ? Motion.show($('pop')) : Motion.hide($('pop')); $('gear').setAttribute('aria-expanded', show); (show ? $('close') : $('gear')).focus(); };
 $('gear').onclick = () => {const show=$('pop').hidden;toggle(show);if(show)preferences.load(ui.engine);};
